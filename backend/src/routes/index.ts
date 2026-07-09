@@ -1,18 +1,18 @@
 import { Router } from "express";
 import { authRouter } from "./auth.routes";
-import { exerciseRouter } from "./exercise.routes";
-import { grammarRouter } from "./grammar.routes";
+import { deckRouter } from "./deck.routes";
+import { cardRouter } from "./card.routes";
 import { learningRouter } from "./learning.routes";
-import { pronunciationRouter } from "./pronunciation.routes";
-import { vocabularyRouter } from "./vocabulary.routes";
-import { vocabularySetRouter } from "./vocabularySet.routes";
+import { aiRouter } from "./ai.routes";
+import { examRouter } from "./exam.routes";
 
 export const apiRouter = Router();
 
 apiRouter.use("/auth", authRouter);
-apiRouter.use("/vocabulary-sets", vocabularySetRouter);
-apiRouter.use("/vocabularies", vocabularyRouter);
+apiRouter.use("/decks", deckRouter);
+apiRouter.use("/vocabulary-sets", deckRouter); // backward compatibility alias
+apiRouter.use("/cards", cardRouter);
+apiRouter.use("/vocabularies", cardRouter); // backward compatibility alias
 apiRouter.use("/learning", learningRouter);
-apiRouter.use("/grammar-lessons", grammarRouter);
-apiRouter.use("/exercises", exerciseRouter);
-apiRouter.use("/pronunciation", pronunciationRouter);
+apiRouter.use("/ai", aiRouter);
+apiRouter.use("/exams", examRouter);

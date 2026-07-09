@@ -25,33 +25,81 @@ select {
 }
 
 .panel {
-  @apply border border-line bg-white shadow-sm;
+  @apply border border-white/50 bg-white/45 backdrop-blur-xl shadow-[0_8px_32px_0_rgba(31,38,135,0.04)] rounded-[1.5rem] sm:rounded-[2rem] transition-all duration-300;
 }
 
 .input {
-  @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none transition focus:border-mint focus:ring-2 focus:ring-mint/20;
+  @apply w-full rounded-2xl border border-white/60 bg-white/70 px-4 py-2.5 text-sm outline-none transition-all duration-300 placeholder:text-ink/35 focus:border-plum/40 focus:bg-white focus:ring-4 focus:ring-plum/10;
 }
 
 .btn {
-  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all duration-300 active:scale-[0.97] hover:scale-[1.03] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100 disabled:hover:shadow-none;
 }
 
 .btn-primary {
-  @apply btn bg-ink text-white hover:bg-ink/90;
+  @apply btn bg-gradient-to-r from-[#6d5bd0] to-[#7f6de3] text-white hover:from-[#7663e0] hover:to-[#8a77f0] shadow-sm;
 }
 
 .btn-soft {
-  @apply btn border border-line bg-white text-ink hover:bg-paper;
+  @apply btn border border-white/60 bg-white/50 text-ink/75 hover:bg-white/80 hover:text-ink hover:border-white/90;
 }
 
 .btn-danger {
-  @apply btn bg-coral text-white hover:bg-coral/90;
+  @apply btn bg-gradient-to-r from-[#d95f59] to-[#eb716a] text-white hover:from-[#e36962] hover:to-[#f57d76];
 }
 
 .badge {
-  @apply inline-flex items-center rounded-md border border-line bg-paper px-2 py-1 text-xs font-semibold text-ink;
+  @apply inline-flex items-center rounded-full border border-white/40 bg-white/60 px-3 py-1 text-[11px] font-bold tracking-wide text-ink/70 backdrop-blur-md shadow-sm;
 }
 
 .section-title {
-  @apply text-lg font-bold text-ink;
+  @apply text-base sm:text-lg font-black tracking-tight text-ink/80;
 }
+
+.btn-warning {
+  @apply btn bg-gradient-to-r from-[#c98a18] to-[#dca22e] text-white hover:from-[#d59521] hover:to-[#ecb03a];
+}
+
+.btn-warning-soft {
+  @apply btn border border-honey/20 bg-honey/10 text-honey hover:bg-honey/20;
+}
+
+.btn-success {
+  @apply btn bg-gradient-to-r from-[#2f9b73] to-[#3cb085] text-white hover:from-[#36a87e] hover:to-[#44c094];
+}
+
+.btn-success-soft {
+  @apply btn border border-mint/20 bg-mint/10 text-mint hover:bg-mint/20;
+}
+
+.btn-success-medium {
+  @apply btn border border-mint/30 bg-mint/20 text-mint hover:bg-mint/30;
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-20px) scale(1.05);
+  }
+}
+
+@keyframes float-medium {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(20px) scale(0.95);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 15s ease-in-out infinite;
+}
+
+.animate-float-medium {
+  animation: float-medium 12s ease-in-out infinite;
+}
+
+

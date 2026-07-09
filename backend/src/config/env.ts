@@ -19,5 +19,16 @@ export const env = {
     name: process.env.DB_NAME ?? "english_learning_app",
     user: process.env.DB_USER ?? "english_user",
     password: process.env.DB_PASSWORD ?? "english_password"
+  },
+  ollama: {
+    host: process.env.OLLAMA_HOST ?? "http://localhost:11434",
+    model: process.env.OLLAMA_MODEL ?? "llama3.2"
+  },
+  redis: {
+    host: process.env.REDIS_HOST ?? "127.0.0.1",
+    port: numberFromEnv(process.env.REDIS_PORT, 6379)
+  },
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY ?? ""
   }
 };

@@ -6,23 +6,45 @@ export interface User {
   email: string;
   role: Role;
   avatarUrl?: string;
+  currentStreak?: number;
+  streakCompletedToday?: boolean;
 }
 
-export interface Vocabulary {
+export type CardType =
+  | "vocabulary"
+  | "grammar"
+  | "sentence"
+  | "pronunciation"
+  | "listening"
+  | "speaking"
+  | "fill_blank"
+  | "multiple_choice"
+  | "translation"
+  | "image";
+
+export interface LearningCard {
   id: number;
-  setId: number;
-  word: string;
-  meaning: string;
+  deckId: number;
+  cardType: CardType;
+  frontContent: any;
+  backContent: any;
+  difficulty?: number;
+  audioUrl?: string;
+  imageUrl?: string;
+  metadata?: any;
+  createdAt?: string;
+  updatedAt?: string;
+  deck?: Deck;
+  // Compatibility helpers
+  word?: string;
+  meaning?: string;
   phonetic?: string;
   partOfSpeech?: string;
   example?: string;
   exampleMeaning?: string;
-  audioUrl?: string;
-  level?: string;
-  topic?: string;
 }
 
-export interface VocabularySet {
+export interface Deck {
   id: number;
   userId: number;
   title: string;
@@ -30,64 +52,38 @@ export interface VocabularySet {
   topic?: string;
   level?: string;
   isPublic: boolean;
-  vocabularies?: Vocabulary[];
+  cards?: LearningCard[];
+  // Compatibility helper
+  vocabularies?: LearningCard[];
 }
 
-export interface Progress {
+export interface LearningProgress {
   id: number;
   userId: number;
-  vocabularyId: number;
-  status: "new" | "learning" | "review" | "mastered";
+  cardId: number;
+  status: "new" | "learning" | "review" | "mature";
   easeFactor: number;
-  intervalDays: number;
-  repetitionCount: number;
-  correctCount: number;
-  wrongCount: number;
+  interval: number;
+  repetitions: number;
+  lastReviewed?: string;
+  nextReview?: string;
+  card?: LearningCard;
+  
+  // Compatibility helpers
+  vocabularyId?: number;
+  intervalDays?: number;
+  repetitionCount?: number;
+  correctCount?: number;
+  wrongCount?: number;
   lastReviewedAt?: string;
   nextReviewAt?: string;
-  vocabulary?: Vocabulary;
+  vocabulary?: LearningCard;
 }
 
-export interface GrammarLesson {
-  id: number;
-  title: string;
-  description?: string;
-  formula?: string;
-  usageNote?: string;
-  examples?: string[];
-  level?: string;
-  exercises?: Exercise[];
-}
-
-export interface Exercise {
-  id: number;
-  grammarLessonId?: number;
-  vocabularyId?: number;
-  question: string;
-  type: string;
-  options: string[];
-  correctAnswer: string;
-  explanation?: string;
-  level?: string;
-}
-
-export interface ExerciseAttempt {
-  id: number;
-  exerciseId: number;
-  answer: string;
-  isCorrect: boolean;
-  exercise?: Exercise;
-  createdAt: string;
-}
-
-export interface PronunciationAttempt {
-  id: number;
-  vocabularyId: number;
-  recognizedText: string;
-  score: number;
-  vocabulary?: Vocabulary;
-  createdAt: string;
-}
+// Backward compatibility mappings
+export type Vocabulary = LearningCard;
+export type VocabularySet = Deck;
+export type Progress = LearningProgress;
 
 export interface LearningStats {
   totalWords: number;
@@ -95,6 +91,7 @@ export interface LearningStats {
   dueToday: number;
   masteredWords: number;
   streakDays: number;
+  streakCompletedToday?: boolean;
   averagePronunciation: number;
   exercisesDone: number;
   correctRate: number;

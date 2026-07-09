@@ -1,5 +1,6 @@
 import { DataTypes, Model } from "sequelize";
 import { sequelize } from "../config/database";
+import { getLocalDateString, getYesterdayDateString } from "../services/streak";
 
 export class User extends Model {}
 User.init(
@@ -9,7 +10,10 @@ User.init(
     email: { type: DataTypes.STRING(255), allowNull: false, unique: true },
     passwordHash: { type: DataTypes.STRING(255), allowNull: false, field: "password_hash" },
     role: { type: DataTypes.ENUM("user", "admin"), defaultValue: "user" },
-    avatarUrl: { type: DataTypes.TEXT, field: "avatar_url" }
+    avatarUrl: { type: DataTypes.TEXT, field: "avatar_url" },
+    streakCount: { type: DataTypes.INTEGER, defaultValue: 0, field: "streak_count" },
+    lastActiveDate: { type: DataTypes.DATEONLY, allowNull: true, field: "last_active_date" },
+    timezone: { type: DataTypes.STRING(100), defaultValue: "Asia/Ho_Chi_Minh", field: "timezone" }
   },
   { sequelize, tableName: "users" }
 );
@@ -17,11 +21,34 @@ User.init(
 User.prototype.toJSON = function toJSON() {
   const values = { ...this.get() } as Record<string, unknown>;
   delete values.passwordHash;
+
+  const timezone = (values.timezone as string) || "Asia/Ho_Chi_Minh";
+  const today = getLocalDateString(new Date(), timezone);
+  const yesterday = getYesterdayDateString(new Date(), timezone);
+  const lastActiveDate = values.lastActiveDate as string | null;
+  const streakCount = Number(values.streakCount || 0);
+
+  let currentStreak = 0;
+  let streakCompletedToday = false;
+
+  if (lastActiveDate) {
+    if (lastActiveDate === today) {
+      currentStreak = streakCount;
+      streakCompletedToday = true;
+    } else if (lastActiveDate === yesterday) {
+      currentStreak = streakCount;
+      streakCompletedToday = false;
+    }
+  }
+
+  values.currentStreak = currentStreak;
+  values.streakCompletedToday = streakCompletedToday;
+
   return values;
 };
 
-export class VocabularySet extends Model {}
-VocabularySet.init(
+export class Deck extends Model {}
+Deck.init(
   {
     id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
     userId: { type: DataTypes.BIGINT.UNSIGNED, field: "user_id" },
@@ -31,137 +58,92 @@ VocabularySet.init(
     level: { type: DataTypes.STRING(50) },
     isPublic: { type: DataTypes.BOOLEAN, defaultValue: false, field: "is_public" }
   },
-  { sequelize, tableName: "vocabulary_sets" }
+  { sequelize, tableName: "decks" }
 );
 
-export class Vocabulary extends Model {}
-Vocabulary.init(
+export class LearningCard extends Model {}
+LearningCard.init(
   {
     id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
-    setId: { type: DataTypes.BIGINT.UNSIGNED, field: "set_id" },
-    word: { type: DataTypes.STRING(255), allowNull: false },
-    meaning: { type: DataTypes.TEXT, allowNull: false },
-    phonetic: { type: DataTypes.STRING(255) },
-    partOfSpeech: { type: DataTypes.STRING(100), field: "part_of_speech" },
-    example: { type: DataTypes.TEXT },
-    exampleMeaning: { type: DataTypes.TEXT, field: "example_meaning" },
+    deckId: { type: DataTypes.BIGINT.UNSIGNED, field: "deck_id" },
+    cardType: { type: DataTypes.STRING(50), allowNull: false, field: "card_type" },
+    frontContent: { type: DataTypes.JSON, allowNull: false, field: "front_content" },
+    backContent: { type: DataTypes.JSON, allowNull: false, field: "back_content" },
+    difficulty: { type: DataTypes.FLOAT, defaultValue: 0 },
     audioUrl: { type: DataTypes.TEXT, field: "audio_url" },
-    level: { type: DataTypes.STRING(50) },
-    topic: { type: DataTypes.STRING(100) }
+    imageUrl: { type: DataTypes.TEXT, field: "image_url" },
+    metadata: { type: DataTypes.JSON }
   },
-  { sequelize, tableName: "vocabularies" }
+  { sequelize, tableName: "learning_cards" }
 );
 
-export class UserVocabularyProgress extends Model {}
-UserVocabularyProgress.init(
+export class LearningProgress extends Model {}
+LearningProgress.init(
   {
     id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
     userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "user_id" },
-    vocabularyId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "vocabulary_id" },
-    status: { type: DataTypes.ENUM("new", "learning", "review", "mastered"), defaultValue: "new" },
+    cardId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "card_id" },
+    status: { type: DataTypes.ENUM("new", "learning", "review", "mature"), defaultValue: "new" },
+    lastReviewed: { type: DataTypes.DATE, field: "last_reviewed" },
+    nextReview: { type: DataTypes.DATE, field: "next_review" },
     easeFactor: { type: DataTypes.FLOAT, defaultValue: 2.5, field: "ease_factor" },
-    intervalDays: { type: DataTypes.INTEGER, defaultValue: 0, field: "interval_days" },
-    repetitionCount: { type: DataTypes.INTEGER, defaultValue: 0, field: "repetition_count" },
-    correctCount: { type: DataTypes.INTEGER, defaultValue: 0, field: "correct_count" },
-    wrongCount: { type: DataTypes.INTEGER, defaultValue: 0, field: "wrong_count" },
-    lastReviewedAt: { type: DataTypes.DATE, field: "last_reviewed_at" },
-    nextReviewAt: { type: DataTypes.DATE, field: "next_review_at" }
+    interval: { type: DataTypes.INTEGER, defaultValue: 0 },
+    repetitions: { type: DataTypes.INTEGER, defaultValue: 0 }
   },
   {
     sequelize,
-    tableName: "user_vocabulary_progress",
-    indexes: [{ unique: true, fields: ["user_id", "vocabulary_id"] }]
+    tableName: "learning_progress",
+    indexes: [{ unique: true, fields: ["user_id", "card_id"] }]
   }
 );
 
-export class GrammarLesson extends Model {}
-GrammarLesson.init(
+User.hasMany(Deck, { foreignKey: "userId", as: "decks" });
+Deck.belongsTo(User, { foreignKey: "userId", as: "owner" });
+
+Deck.hasMany(LearningCard, { foreignKey: "deckId", as: "cards", onDelete: "CASCADE" });
+LearningCard.belongsTo(Deck, { foreignKey: "deckId", as: "deck" });
+
+User.hasMany(LearningProgress, { foreignKey: "userId", as: "progresses" });
+LearningProgress.belongsTo(User, { foreignKey: "userId", as: "user" });
+LearningCard.hasMany(LearningProgress, { foreignKey: "cardId", as: "progresses" });
+LearningProgress.belongsTo(LearningCard, { foreignKey: "cardId", as: "card" });
+
+export class Exam extends Model {}
+Exam.init(
   {
     id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
     title: { type: DataTypes.STRING(255), allowNull: false },
-    description: { type: DataTypes.TEXT },
-    formula: { type: DataTypes.TEXT },
-    usageNote: { type: DataTypes.TEXT, field: "usage_note" },
-    examples: { type: DataTypes.JSON },
-    level: { type: DataTypes.STRING(50) }
+    timeLimit: { type: DataTypes.INTEGER, defaultValue: 1200, field: "time_limit" },
+    questions: { type: DataTypes.JSON, allowNull: false }
   },
-  { sequelize, tableName: "grammar_lessons" }
+  { sequelize, tableName: "exams" }
 );
 
-export class Exercise extends Model {}
-Exercise.init(
-  {
-    id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
-    grammarLessonId: { type: DataTypes.BIGINT.UNSIGNED, field: "grammar_lesson_id" },
-    vocabularyId: { type: DataTypes.BIGINT.UNSIGNED, field: "vocabulary_id" },
-    question: { type: DataTypes.TEXT, allowNull: false },
-    type: { type: DataTypes.STRING(100) },
-    options: { type: DataTypes.JSON },
-    correctAnswer: { type: DataTypes.TEXT, field: "correct_answer" },
-    explanation: { type: DataTypes.TEXT },
-    level: { type: DataTypes.STRING(50) }
-  },
-  { sequelize, tableName: "exercises" }
-);
-
-export class ExerciseAttempt extends Model {}
-ExerciseAttempt.init(
+export class ExamAttempt extends Model {}
+ExamAttempt.init(
   {
     id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
     userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "user_id" },
-    exerciseId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "exercise_id" },
-    answer: { type: DataTypes.TEXT },
-    isCorrect: { type: DataTypes.BOOLEAN, field: "is_correct" }
+    examId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "exam_id" },
+    score: { type: DataTypes.FLOAT, allowNull: false },
+    answers: { type: DataTypes.JSON, allowNull: false },
+    feedback: { type: DataTypes.JSON, allowNull: true },
+    timeSpent: { type: DataTypes.INTEGER, defaultValue: 0, field: "time_spent" }
   },
-  { sequelize, tableName: "exercise_attempts", updatedAt: false }
+  { sequelize, tableName: "exam_attempts" }
 );
 
-export class PronunciationAttempt extends Model {}
-PronunciationAttempt.init(
-  {
-    id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
-    userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "user_id" },
-    vocabularyId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "vocabulary_id" },
-    recognizedText: { type: DataTypes.TEXT, field: "recognized_text" },
-    score: { type: DataTypes.INTEGER },
-    audioUrl: { type: DataTypes.TEXT, field: "audio_url" }
-  },
-  { sequelize, tableName: "pronunciation_attempts", updatedAt: false }
-);
+User.hasMany(ExamAttempt, { foreignKey: "userId", as: "examAttempts" });
+ExamAttempt.belongsTo(User, { foreignKey: "userId", as: "user" });
 
-User.hasMany(VocabularySet, { foreignKey: "userId", as: "vocabularySets" });
-VocabularySet.belongsTo(User, { foreignKey: "userId", as: "owner" });
-
-VocabularySet.hasMany(Vocabulary, { foreignKey: "setId", as: "vocabularies", onDelete: "CASCADE" });
-Vocabulary.belongsTo(VocabularySet, { foreignKey: "setId", as: "set" });
-
-User.hasMany(UserVocabularyProgress, { foreignKey: "userId", as: "progresses" });
-UserVocabularyProgress.belongsTo(User, { foreignKey: "userId", as: "user" });
-Vocabulary.hasMany(UserVocabularyProgress, { foreignKey: "vocabularyId", as: "progresses" });
-UserVocabularyProgress.belongsTo(Vocabulary, { foreignKey: "vocabularyId", as: "vocabulary" });
-
-GrammarLesson.hasMany(Exercise, { foreignKey: "grammarLessonId", as: "exercises" });
-Exercise.belongsTo(GrammarLesson, { foreignKey: "grammarLessonId", as: "grammarLesson" });
-Vocabulary.hasMany(Exercise, { foreignKey: "vocabularyId", as: "exercises" });
-Exercise.belongsTo(Vocabulary, { foreignKey: "vocabularyId", as: "vocabulary" });
-
-User.hasMany(ExerciseAttempt, { foreignKey: "userId", as: "exerciseAttempts" });
-ExerciseAttempt.belongsTo(User, { foreignKey: "userId", as: "user" });
-Exercise.hasMany(ExerciseAttempt, { foreignKey: "exerciseId", as: "attempts" });
-ExerciseAttempt.belongsTo(Exercise, { foreignKey: "exerciseId", as: "exercise" });
-
-User.hasMany(PronunciationAttempt, { foreignKey: "userId", as: "pronunciationAttempts" });
-PronunciationAttempt.belongsTo(User, { foreignKey: "userId", as: "user" });
-Vocabulary.hasMany(PronunciationAttempt, { foreignKey: "vocabularyId", as: "pronunciationAttempts" });
-PronunciationAttempt.belongsTo(Vocabulary, { foreignKey: "vocabularyId", as: "vocabulary" });
+Exam.hasMany(ExamAttempt, { foreignKey: "examId", as: "attempts", onDelete: "CASCADE" });
+ExamAttempt.belongsTo(Exam, { foreignKey: "examId", as: "exam" });
 
 export const models = {
   User,
-  VocabularySet,
-  Vocabulary,
-  UserVocabularyProgress,
-  GrammarLesson,
-  Exercise,
-  ExerciseAttempt,
-  PronunciationAttempt
+  Deck,
+  LearningCard,
+  LearningProgress,
+  Exam,
+  ExamAttempt
 };

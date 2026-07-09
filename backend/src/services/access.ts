@@ -1,8 +1,8 @@
 import { Op } from "sequelize";
-import { Vocabulary, VocabularySet } from "../models";
+import { LearningCard, Deck } from "../models";
 import { HttpError } from "../utils/httpError";
 
-export const getAccessibleSetIds = async (user: any) => {
+export const getAccessibleDeckIds = async (user: any) => {
   const where =
     user.get("role") === "admin"
       ? {}
@@ -10,50 +10,50 @@ export const getAccessibleSetIds = async (user: any) => {
           [Op.or]: [{ userId: user.get("id") }, { isPublic: true }]
         };
 
-  const sets = await VocabularySet.findAll({ where, attributes: ["id"] });
-  return sets.map((set) => Number(set.get("id")));
+  const decks = await Deck.findAll({ where, attributes: ["id"] });
+  return decks.map((deck) => Number(deck.get("id")));
 };
 
-export const findAccessibleSet = async (user: any, setId: number) => {
+export const findAccessibleDeck = async (user: any, deckId: number) => {
   const where =
     user.get("role") === "admin"
-      ? { id: setId }
+      ? { id: deckId }
       : {
-          id: setId,
+          id: deckId,
           [Op.or]: [{ userId: user.get("id") }, { isPublic: true }]
         };
 
-  const set = await VocabularySet.findOne({ where });
-  if (!set) {
-    throw new HttpError(404, "Không tìm thấy bộ từ hoặc bạn không có quyền truy cập.");
+  const deck = await Deck.findOne({ where });
+  if (!deck) {
+    throw new HttpError(404, "Không tìm thấy bộ thẻ hoặc bạn không có quyền truy cập.");
   }
-  return set;
+  return deck;
 };
 
-export const assertCanManageSet = (user: any, set: any) => {
-  if (user.get("role") === "admin" || Number(set.get("userId")) === Number(user.get("id"))) {
+export const assertCanManageDeck = (user: any, deck: any) => {
+  if (user.get("role") === "admin" || Number(deck.get("userId")) === Number(user.get("id"))) {
     return;
   }
-  throw new HttpError(403, "Bạn chỉ có thể chỉnh sửa bộ từ của mình.");
+  throw new HttpError(403, "Bạn chỉ có thể chỉnh sửa bộ thẻ của mình.");
 };
 
-export const findAccessibleVocabulary = async (user: any, vocabularyId: number) => {
-  const setIds = await getAccessibleSetIds(user);
-  const vocabulary = await Vocabulary.findOne({
-    where: { id: vocabularyId, setId: { [Op.in]: setIds } },
-    include: [{ model: VocabularySet, as: "set" }]
+export const findAccessibleCard = async (user: any, cardId: number) => {
+  const deckIds = await getAccessibleDeckIds(user);
+  const card = await LearningCard.findOne({
+    where: { id: cardId, deckId: { [Op.in]: deckIds } },
+    include: [{ model: Deck, as: "deck" }]
   });
 
-  if (!vocabulary) {
-    throw new HttpError(404, "Không tìm thấy từ vựng hoặc bạn không có quyền truy cập.");
+  if (!card) {
+    throw new HttpError(404, "Không tìm thấy thẻ học hoặc bạn không có quyền truy cập.");
   }
-  return vocabulary;
+  return card;
 };
 
-export const assertCanManageVocabulary = (user: any, vocabulary: any) => {
-  const set = vocabulary.get("set");
-  if (user.get("role") === "admin" || Number(set?.userId ?? vocabulary.get("set")?.get?.("userId")) === Number(user.get("id"))) {
+export const assertCanManageCard = (user: any, card: any) => {
+  const deck = card.get("deck");
+  if (user.get("role") === "admin" || Number(deck?.userId ?? card.get("deck")?.get?.("userId")) === Number(user.get("id"))) {
     return;
   }
-  throw new HttpError(403, "Bạn chỉ có thể chỉnh sửa từ vựng trong bộ từ của mình.");
+  throw new HttpError(403, "Bạn chỉ có thể chỉnh sửa thẻ học trong bộ thẻ của mình.");
 };

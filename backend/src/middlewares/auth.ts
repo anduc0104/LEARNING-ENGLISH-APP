@@ -6,22 +6,27 @@ import { HttpError } from "../utils/httpError";
 
 export const requireAuth = async (req: Request, _res: Response, next: NextFunction) => {
   try {
+    let user: User | null = null;
     const header = req.headers.authorization;
     if (!header?.startsWith("Bearer ")) {
       const demoUser = await User.findOne({ where: { email: "demo@example.com" } });
       if (!demoUser) {
         throw new HttpError(401, "Không tìm thấy tài khoản học thử.");
       }
-      (req as any).user = demoUser;
-      next();
-      return;
+      user = demoUser;
+    } else {
+      const token = header.slice("Bearer ".length);
+      const payload = jwt.verify(token, env.jwtSecret) as any;
+      const dbUser = await User.findByPk(payload.id);
+      if (!dbUser) {
+        throw new HttpError(401, "Tài khoản không còn tồn tại.");
+      }
+      user = dbUser;
     }
 
-    const token = header.slice("Bearer ".length);
-    const payload = jwt.verify(token, env.jwtSecret) as any;
-    const user = await User.findByPk(payload.id);
-    if (!user) {
-      throw new HttpError(401, "Tài khoản không còn tồn tại.");
+    const clientTimezone = req.headers["x-timezone"] as string | undefined;
+    if (clientTimezone && user.get("timezone") !== clientTimezone) {
+      await user.update({ timezone: clientTimezone });
     }
 
     (req as any).user = user;

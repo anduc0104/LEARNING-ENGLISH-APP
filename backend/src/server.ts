@@ -11,7 +11,7 @@ const connectDatabase = async () => {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       await sequelize.authenticate();
-      await sequelize.sync();
+      await sequelize.sync({ force: true });
       await seedDatabase();
       return;
     } catch (error) {

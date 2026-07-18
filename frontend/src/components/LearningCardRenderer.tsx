@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Mic, Volume2, Image as ImageIcon, CheckCircle, XCircle, Play, Eye } from "lucide-react";
 import type { LearningCard } from "../types";
+import { detectLanguage } from "../utils/language";
 
 interface CardRendererProps {
   card: LearningCard;
@@ -33,7 +34,7 @@ export function LearningCardRenderer({
 
   const speak = (text: string) => {
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
+    utterance.lang = detectLanguage(text);
     window.speechSynthesis.speak(utterance);
   };
 
@@ -59,7 +60,7 @@ export function LearningCardRenderer({
       case "vocabulary":
         return (
           <div className="flex flex-col items-center justify-center text-center py-8">
-            <h2 className="text-5xl font-black tracking-tight text-ink bg-gradient-to-br from-ink to-ink/70 bg-clip-text text-transparent">{frontContent?.word}</h2>
+            <h2 className="text-5xl font-black tracking-tight text-ink bg-gradient-to-br from-ink to-ink/70 bg-clip-text text-transparent py-2.5 leading-normal">{frontContent?.word}</h2>
             {frontContent?.phonetic && <p className="mt-4 text-xl font-bold text-ink/40 tracking-wide">{frontContent.phonetic}</p>}
             <button
               onClick={(e) => {

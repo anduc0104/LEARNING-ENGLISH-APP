@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { api, getErrorMessage } from "../../services/api";
 import type { ApiList, Deck, LearningProgress } from "../../types";
 import { useAuthStore } from "../../store/authStore";
+import { detectLanguage } from "../../utils/language";
 
 export function LearnPage() {
   const [decks, setDecks] = useState<Deck[]>([]);
@@ -44,7 +45,9 @@ export function LearnPage() {
       const rec = new SpeechRecognition();
       rec.continuous = false;
       rec.interimResults = false;
-      rec.lang = "en-US";
+      
+      const wordToRecognize = currentCard?.frontContent?.word || currentCard?.frontContent?.text || "";
+      rec.lang = detectLanguage(wordToRecognize);
       
       rec.onresult = (event: any) => {
         const resultText = event.results[0][0].transcript;
@@ -52,11 +55,34 @@ export function LearnPage() {
         setSpeechTranscript(resultText);
         
         // Evaluate pronunciation
-        const target = (currentCard?.frontContent?.word || "").trim().toLowerCase();
+        const target = (currentCard?.frontContent?.word || currentCard?.frontContent?.text || "").trim().toLowerCase();
         const recognized = resultText.trim().toLowerCase();
         
-        // Calculate similarity/match
-        const isMatch = recognized.includes(target) || target.includes(recognized);
+        // Normalize: remove spaces, hyphens, and punctuation for flexible comparison
+        // Unicode-aware regex keeps all letters (like accents, CJK, etc.) and numbers
+        const normalize = (str: string) => str.replace(/[^\p{L}\p{N}]/gu, "");
+        const stripAccents = (str: string) => 
+          str
+            .normalize("NFD")
+            .replace(/\p{Diacritic}/gu, "")
+            .replace(/đ/g, "d")
+            .replace(/Đ/g, "d");
+
+        const normTarget = normalize(target);
+        const normRecognized = normalize(recognized);
+        
+        const normTargetNoAccents = stripAccents(normTarget);
+        const normRecognizedNoAccents = stripAccents(normRecognized);
+        
+        // Calculate similarity/match (exact or without accents/diacritics)
+        const isMatch = normTarget && normRecognized 
+          ? (
+              normRecognized.includes(normTarget) || 
+              normTarget.includes(normRecognized) ||
+              normRecognizedNoAccents.includes(normTargetNoAccents) ||
+              normTargetNoAccents.includes(normRecognizedNoAccents)
+            )
+          : false;
         const score = Math.round(confidence * 100);
         
         setSpeechScore(score);
@@ -81,23 +107,16 @@ export function LearnPage() {
   // Load decks and daily goal count on mount
   useEffect(() => {
     setLoading(true);
-    api
-      .get<ApiList<Deck>>("/decks")
-      .then(({ data }) => setDecks(data.data))
+    Promise.all([
+      api.get<ApiList<Deck>>("/decks"),
+      api.get<{ data: { todayLearnedCount: number } }>("/learning/stats")
+    ])
+      .then(([decksRes, statsRes]) => {
+        setDecks(decksRes.data.data);
+        setDailyCount(statsRes.data.data.todayLearnedCount || 0);
+      })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
-
-    // Daily count from localStorage
-    const today = new Date().toDateString();
-    const storedDate = localStorage.getItem("lingualoop_learn_date");
-    const storedCount = localStorage.getItem("lingualoop_learn_count");
-    if (storedDate === today) {
-      setDailyCount(storedCount ? Number(storedCount) : 0);
-    } else {
-      localStorage.setItem("lingualoop_learn_date", today);
-      localStorage.setItem("lingualoop_learn_count", "0");
-      setDailyCount(0);
-    }
   }, []);
 
   // TTS audio utility
@@ -105,7 +124,7 @@ export function LearnPage() {
     if (!word) return;
     window.speechSynthesis.cancel(); // cancel any active speech
     const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = "en-US";
+    utterance.lang = detectLanguage(word);
     utterance.rate = 0.9; // slightly slower for learning clarity
     window.speechSynthesis.speak(utterance);
   };
@@ -156,12 +175,8 @@ export function LearnPage() {
         localStorage.setItem("lingualoop_user", JSON.stringify(resData.user));
       }
       
-      // Increment daily goal count
-      const today = new Date().toDateString();
-      const newCount = dailyCount + 1;
-      localStorage.setItem("lingualoop_learn_date", today);
-      localStorage.setItem("lingualoop_learn_count", String(newCount));
-      setDailyCount(newCount);
+      // Increment daily goal count locally for instant UI updates
+      setDailyCount((prev) => prev + 1);
 
       // Move to next card
       setStep(1);

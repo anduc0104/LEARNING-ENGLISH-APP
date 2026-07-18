@@ -9,6 +9,8 @@ COPY vite.config.ts ./
 COPY tailwind.config.js ./
 COPY postcss.config.js ./
 COPY src ./src
+ARG VITE_LEARNING_LANGUAGE=en-US
+ENV VITE_LEARNING_LANGUAGE=$VITE_LEARNING_LANGUAGE
 RUN npm run build
 
 FROM nginx:1.27-alpine

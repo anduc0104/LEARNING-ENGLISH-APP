@@ -49,7 +49,10 @@ services:
         condition: service_started
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_LEARNING_LANGUAGE: en-US
     container_name: english_app_frontend
     restart: always
     ports:

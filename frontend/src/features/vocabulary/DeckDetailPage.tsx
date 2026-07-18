@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Trash2, Volume2, Plus, Eye, FileJson } from "lucid
 import { PageHeader } from "../../components/PageHeader";
 import { api, getErrorMessage } from "../../services/api";
 import type { ApiItem, Deck, LearningCard } from "../../types";
+import { detectLanguage } from "../../utils/language";
 
 export function DeckDetailPage() {
   const { id } = useParams();
@@ -141,7 +142,7 @@ export function DeckDetailPage() {
 
   const speak = (word: string) => {
     const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = "en-US";
+    utterance.lang = detectLanguage(word);
     window.speechSynthesis.speak(utterance);
   };
 

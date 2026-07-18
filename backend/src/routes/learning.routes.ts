@@ -6,7 +6,7 @@ import { LearningProgress, LearningCard, Deck } from "../models";
 import { asyncHandler } from "../utils/asyncHandler";
 import { findAccessibleCard } from "../services/access";
 import { ensureProgressForUser, nextReviewFromRating } from "../services/learning";
-import { updateUserStreak, getCurrentStreak } from "../services/streak";
+import { updateUserStreak, getCurrentStreak, getLocalDateString } from "../services/streak";
 
 export const learningRouter = Router();
 
@@ -200,6 +200,13 @@ learningRouter.get(
       topicMap.set(deckTitle, current);
     });
 
+    const timezone = user.get("timezone") || "Asia/Ho_Chi_Minh";
+    const today = getLocalDateString(new Date(), timezone);
+    const todayLearnedCount = progresses.filter((p) => {
+      const last = p.get("lastReviewed") as Date | null;
+      return last && getLocalDateString(new Date(last), timezone) === today;
+    }).length;
+
     res.json({
       data: {
         totalWords: totalCards,
@@ -211,7 +218,8 @@ learningRouter.get(
         averagePronunciation: learnedCards > 0 ? 82 : 0, // Mock AI pronunciation average
         exercisesDone: totalRepetitions,
         correctRate: totalRepetitions > 0 ? correctRate : 0,
-        topicProgress: [...topicMap.values()]
+        topicProgress: [...topicMap.values()],
+        todayLearnedCount
       }
     });
   })

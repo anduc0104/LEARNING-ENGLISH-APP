@@ -9,6 +9,7 @@ import { api, getErrorMessage } from "../../services/api";
 import type { ApiList, LearningProgress } from "../../types";
 import { useAuthStore } from "../../store/authStore";
 import { StreakFire } from "../../components/StreakFire";
+import { detectLanguage } from "../../utils/language";
 
 export function ReviewPage() {
   const user = useAuthStore((state) => state.user);
@@ -60,7 +61,7 @@ export function ReviewPage() {
 
   const speak = (word: string) => {
     const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = "en-US";
+    utterance.lang = detectLanguage(word);
     window.speechSynthesis.speak(utterance);
   };
 

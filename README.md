@@ -154,9 +154,9 @@ Dự án hỗ trợ tính năng vô cùng mạnh mẽ giúp người dùng hoặ
 
 ---
 
-## 📋 6. Định dạng JSON mẫu cho các loại thẻ học
+## 📋 6. Định dạng JSON mẫu cho thẻ học từ vựng (Vocabulary)
 
-Hệ thống hỗ trợ nhập nhiều loại thẻ học khác nhau trong cùng một mảng JSON. Dưới đây là mẫu JSON đầy đủ với các loại thẻ phổ biến:
+Hệ thống hiện tại hỗ trợ tốt nhất loại thẻ học từ vựng (`vocabulary`) cho màn hình học từ mới. Dưới đây là mẫu JSON chuẩn:
 
 ```json
 [
@@ -174,49 +174,16 @@ Hệ thống hỗ trợ nhập nhiều loại thẻ học khác nhau trong cùng
     }
   },
   {
-    "cardType": "grammar",
+    "cardType": "vocabulary",
     "frontContent": {
-      "topic": "Present Perfect Tense",
-      "formula": "Subject + have/has + Past Participle (V3)",
-      "explanation": "Dùng để diễn tả một hành động đã xảy ra trong quá khứ và vẫn còn tiếp tục hoặc có ảnh hưởng đến hiện tại."
+      "word": "Benevolent",
+      "phonetic": "/bəˈnev.əl.ənt/"
     },
     "backContent": {
-      "examples": [
-        "I have lived in London for three years.",
-        "She has already finished her homework."
-      ],
-      "usageNote": "Thường đi kèm với các từ nhận biết như: since, for, already, yet, just, ever, never."
-    }
-  },
-  {
-    "cardType": "fill_blank",
-    "frontContent": {
-      "sentence": "He is very interested in _______ English.",
-      "options": ["learning", "learn", "to learn"]
-    },
-    "backContent": {
-      "correctAnswer": "learning",
-      "explanation": "Sau giới từ 'in' ta sử dụng động từ thêm đuôi -ing (V-ing)."
-    }
-  },
-  {
-    "cardType": "multiple_choice",
-    "frontContent": {
-      "question": "Which of the following is a synonym of 'Assistance'?",
-      "options": ["Help", "Hindrance", "Obstacle", "Delay"]
-    },
-    "backContent": {
-      "correctAnswer": "Help",
-      "explanation": "'Assistance' có nghĩa là sự trợ giúp, đồng nghĩa với 'Help'. Các từ còn lại mang nghĩa cản trở hoặc trì hoãn."
-    }
-  },
-  {
-    "cardType": "sentence",
-    "frontContent": {
-      "sentence": "Could you please speak a bit slower?"
-    },
-    "backContent": {
-      "explanation": "Bạn có thể vui lòng nói chậm lại một chút được không? (Mẫu câu giao tiếp lịch sự khi muốn nhờ vả)"
+      "meaning": "nhân từ, rộng lượng",
+      "partOfSpeech": "adjective",
+      "example": "He was a benevolent old man, well-loved by all his neighbors.",
+      "exampleMeaning": "Ông ấy là một ông lão nhân từ, được tất cả hàng xóm yêu mến."
     }
   }
 ]
@@ -237,28 +204,12 @@ Yêu cầu chi tiết:
 2. Số lượng thẻ: [NHẬP SỐ LƯỢNG - Ví dụ: 10 thẻ]
 3. Trình độ học viên: [NHẬP CẤP ĐỘ - Ví dụ: B2 / C1...]
 4. Định dạng đầu ra: CHỈ trả về một chuỗi JSON hợp lệ chứa một mảng các đối tượng thẻ học nằm trong một block code duy nhất. KHÔNG giải thích gì thêm ngoài block code JSON này.
-5. Cấu trúc mỗi đối tượng thẻ học trong mảng phải tuân thủ nghiêm ngặt theo các cấu trúc cardType dưới đây (hãy phối hợp đa dạng các loại thẻ phù hợp với chủ đề):
+5. Cấu trúc mỗi đối tượng thẻ học trong mảng phải tuân thủ nghiêm ngặt theo cấu trúc cardType dưới đây (chỉ tạo các thẻ từ vựng):
 
-### Loại 1: Từ vựng ("cardType": "vocabulary")
+### Từ vựng ("cardType": "vocabulary")
 - "cardType": "vocabulary"
 - "frontContent": { "word": "[Từ tiếng Anh]", "phonetic": "[Phiên âm IPA]" }
 - "backContent": { "meaning": "[Nghĩa tiếng Việt]", "partOfSpeech": "[Loại từ: noun/verb/adjective/adverb...]", "example": "[Ví dụ tiếng Anh sử dụng từ này]", "exampleMeaning": "[Dịch nghĩa ví dụ sang tiếng Việt]" }
-
-### Loại 2: Điền vào chỗ trống ("cardType": "fill_blank")
-- "cardType": "fill_blank"
-- "frontContent": { "sentence": "[Câu tiếng Anh có chỗ trống dạng ____, ví dụ: She is ____ a book.]", "options": ["[Đáp án đúng]", "[Đáp án nhiễu 1]", "[Đáp án nhiễu 2]"] }
-- "backContent": { "correctAnswer": "[Đáp án chính xác]", "explanation": "[Giải thích quy tắc ngữ pháp hoặc ngữ cảnh bằng tiếng Việt]" }
-
-### Loại 3: Trắc nghiệm câu hỏi ("cardType": "multiple_choice")
-- "cardType": "multiple_choice"
-- "frontContent": { "question": "[Câu hỏi trắc nghiệm bằng tiếng Anh]", "options": ["[Đáp án đúng]", "[Đáp án nhiễu 1]", "[Đáp án nhiễu 2]", "[Đáp án nhiễu 3]"] }
-- "backContent": { "correctAnswer": "[Đáp án chính xác giống hệt một trong các options]", "explanation": "[Giải thích vì sao đáp án đó đúng bằng tiếng Việt]" }
-
-### Loại 4: Mẫu câu giao tiếp ("cardType": "sentence")
-- "cardType": "sentence"
-- "frontContent": { "sentence": "[Mẫu câu tiếng Anh thông dụng]" }
-- "backContent": { "explanation": "[Dịch nghĩa tiếng Việt và giải thích ngữ cảnh sử dụng mẫu câu này]" }
-
 LƯU Ý QUAN TRỌNG: Hãy đảm bảo cú pháp JSON hoàn toàn chuẩn xác, không bị lỗi cú pháp, các dấu ngoặc đóng mở đầy đủ và không thừa dấu phẩy ở cuối phần tử cuối cùng của mảng hoặc đối tượng để quá trình import tự động không gặp lỗi.
 ```
 

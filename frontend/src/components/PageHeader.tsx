@@ -15,7 +15,7 @@ export function PageHeader({ title, eyebrow, action }: PageHeaderProps) {
             {eyebrow}
           </div>
         )}
-        <h1 className="text-2xl font-black tracking-tight text-ink sm:text-3xl lg:text-4xl bg-gradient-to-r from-ink to-ink/80 bg-clip-text text-transparent">
+        <h1 className="text-2xl font-black tracking-tight text-ink sm:text-3xl lg:text-4xl bg-gradient-to-r from-ink to-ink/80 bg-clip-text text-transparent py-1.5 leading-normal">
           {title}
         </h1>
       </div>

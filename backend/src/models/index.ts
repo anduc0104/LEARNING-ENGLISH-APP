@@ -13,7 +13,8 @@ User.init(
     avatarUrl: { type: DataTypes.TEXT, field: "avatar_url" },
     streakCount: { type: DataTypes.INTEGER, defaultValue: 0, field: "streak_count" },
     lastActiveDate: { type: DataTypes.DATEONLY, allowNull: true, field: "last_active_date" },
-    timezone: { type: DataTypes.STRING(100), defaultValue: "Asia/Ho_Chi_Minh", field: "timezone" }
+    timezone: { type: DataTypes.STRING(100), defaultValue: "Asia/Ho_Chi_Minh", field: "timezone" },
+    dailyGoalSchedule: { type: DataTypes.JSON, allowNull: true, field: "daily_goal_schedule" }
   },
   { sequelize, tableName: "users" }
 );
@@ -84,6 +85,7 @@ LearningProgress.init(
     userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "user_id" },
     cardId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, field: "card_id" },
     status: { type: DataTypes.ENUM("new", "learning", "review", "mature"), defaultValue: "new" },
+    firstLearnedAt: { type: DataTypes.DATE, allowNull: true, field: "first_learned_at" },
     lastReviewed: { type: DataTypes.DATE, field: "last_reviewed" },
     nextReview: { type: DataTypes.DATE, field: "next_review" },
     easeFactor: { type: DataTypes.FLOAT, defaultValue: 2.5, field: "ease_factor" },

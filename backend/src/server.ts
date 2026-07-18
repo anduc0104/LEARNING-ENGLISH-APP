@@ -3,6 +3,7 @@ import { sequelize } from "./config/database";
 import "./models";
 import { app } from "./app";
 import { seedDatabase } from "./services/seed";
+import { runAppMigrations } from "./services/migrations";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -12,6 +13,7 @@ const connectDatabase = async () => {
     try {
       await sequelize.authenticate();
       await sequelize.sync();
+      await runAppMigrations();
       await seedDatabase();
       return;
     } catch (error) {

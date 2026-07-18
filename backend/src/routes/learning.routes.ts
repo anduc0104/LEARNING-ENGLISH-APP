@@ -7,10 +7,27 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { findAccessibleCard } from "../services/access";
 import { ensureProgressForUser, nextReviewFromRating } from "../services/learning";
 import { updateUserStreak, getCurrentStreak, getLocalDateString } from "../services/streak";
+import { DAY_KEYS, getDailyGoalForDate, normalizeDailyGoalSchedule } from "../services/goals";
 
 export const learningRouter = Router();
 
 learningRouter.use(requireAuth);
+
+const dailyGoalScheduleSchema = z.object(
+  DAY_KEYS.reduce((shape, key) => {
+    shape[key] = z.number().int().min(0).max(200).optional();
+    return shape;
+  }, {} as Record<(typeof DAY_KEYS)[number], z.ZodOptional<z.ZodNumber>>)
+);
+
+const getUserGoalData = (user: any) => {
+  const timezone = user.get("timezone") || "Asia/Ho_Chi_Minh";
+  const dailyGoalSchedule = normalizeDailyGoalSchedule(user.get("dailyGoalSchedule"));
+  return {
+    dailyGoalSchedule,
+    todayNewCardGoal: getDailyGoalForDate(dailyGoalSchedule, new Date(), timezone)
+  };
+};
 
 // Get cards due for review (due or overdue today)
 learningRouter.get(
@@ -75,6 +92,37 @@ learningRouter.get(
   })
 );
 
+learningRouter.get(
+  "/goals",
+  asyncHandler(async (req, res) => {
+    const user = (req as any).user;
+    res.json({ data: getUserGoalData(user) });
+  })
+);
+
+learningRouter.put(
+  "/goals",
+  asyncHandler(async (req, res) => {
+    const user = (req as any).user;
+    const payload = z
+      .object({
+        dailyGoalSchedule: dailyGoalScheduleSchema
+      })
+      .parse(req.body);
+
+    const currentSchedule = normalizeDailyGoalSchedule(user.get("dailyGoalSchedule"));
+    const nextSchedule = normalizeDailyGoalSchedule({
+      ...currentSchedule,
+      ...payload.dailyGoalSchedule
+    });
+
+    await user.update({ dailyGoalSchedule: nextSchedule });
+    await user.reload();
+
+    res.json({ data: getUserGoalData(user), user: user.toJSON() });
+  })
+);
+
 // Post card review memory rating
 learningRouter.post(
   "/review",
@@ -101,7 +149,11 @@ learningRouter.post(
       }
     });
 
+    const isNewCardLearned = progress.get("status") === "new" && !progress.get("firstLearnedAt");
     const updates = nextReviewFromRating(payload.rating, progress);
+    if (isNewCardLearned) {
+      (updates as any).firstLearnedAt = updates.lastReviewed;
+    }
     await progress.update(updates);
 
     // Update user streak on review activity
@@ -116,7 +168,7 @@ learningRouter.post(
       }]
     });
 
-    res.json({ data: updated, user: user.toJSON() });
+    res.json({ data: updated, user: user.toJSON(), isNewCardLearned });
   })
 );
 
@@ -202,10 +254,11 @@ learningRouter.get(
 
     const timezone = user.get("timezone") || "Asia/Ho_Chi_Minh";
     const today = getLocalDateString(new Date(), timezone);
-    const todayLearnedCount = progresses.filter((p) => {
-      const last = p.get("lastReviewed") as Date | null;
-      return last && getLocalDateString(new Date(last), timezone) === today;
+    const todayNewCardsLearned = progresses.filter((p) => {
+      const firstLearnedAt = p.get("firstLearnedAt") as Date | null;
+      return firstLearnedAt && getLocalDateString(new Date(firstLearnedAt), timezone) === today;
     }).length;
+    const { dailyGoalSchedule, todayNewCardGoal } = getUserGoalData(user);
 
     res.json({
       data: {
@@ -219,7 +272,10 @@ learningRouter.get(
         exercisesDone: totalRepetitions,
         correctRate: totalRepetitions > 0 ? correctRate : 0,
         topicProgress: [...topicMap.values()],
-        todayLearnedCount
+        todayLearnedCount: todayNewCardsLearned,
+        todayNewCardsLearned,
+        todayNewCardGoal,
+        dailyGoalSchedule
       }
     });
   })

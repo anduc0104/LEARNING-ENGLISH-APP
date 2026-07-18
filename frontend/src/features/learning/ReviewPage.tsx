@@ -11,6 +11,40 @@ import { useAuthStore } from "../../store/authStore";
 import { StreakFire } from "../../components/StreakFire";
 import { detectLanguage } from "../../utils/language";
 
+const getCardSpeechText = (card?: LearningProgress["card"]) => {
+  if (!card) return "";
+
+  if (card.cardType === "vocabulary") {
+    return card.frontContent?.word || "";
+  }
+  if (card.cardType === "grammar") {
+    return card.frontContent?.topic || "";
+  }
+  if (card.cardType === "sentence") {
+    return card.frontContent?.sentence || "";
+  }
+  if (card.cardType === "pronunciation" || card.cardType === "speaking") {
+    return card.frontContent?.text || "";
+  }
+  if (card.cardType === "listening") {
+    return card.frontContent?.textToSpeak || "";
+  }
+  if (card.cardType === "fill_blank") {
+    return card.frontContent?.sentence || "";
+  }
+  if (card.cardType === "multiple_choice") {
+    return card.frontContent?.question || "";
+  }
+  if (card.cardType === "translation") {
+    return card.frontContent?.sentence || "";
+  }
+  if (card.cardType === "image") {
+    return card.backContent?.correctAnswer || "";
+  }
+
+  return "";
+};
+
 export function ReviewPage() {
   const user = useAuthStore((state) => state.user);
   const [progresses, setProgresses] = useState<LearningProgress[]>([]);
@@ -60,10 +94,25 @@ export function ReviewPage() {
   }, []);
 
   const speak = (word: string) => {
+    if (!word) return;
+    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(word);
     utterance.lang = detectLanguage(word);
     window.speechSynthesis.speak(utterance);
   };
+
+  useEffect(() => {
+    if (loading || isCompleted || !currentCard) return;
+
+    const textToSpeak = getCardSpeechText(currentCard);
+    if (!textToSpeak) return;
+
+    const timer = window.setTimeout(() => speak(textToSpeak), 400);
+    return () => {
+      window.clearTimeout(timer);
+      window.speechSynthesis.cancel();
+    };
+  }, [currentCard?.id, isCompleted, loading]);
 
   const rateMemory = async (rating: "again" | "hard" | "good" | "easy") => {
     if (!currentCard || submitting) return;
@@ -113,31 +162,7 @@ export function ReviewPage() {
           setFlipped((f) => !f);
         } else if (event.key.toLowerCase() === "l") {
           event.preventDefault();
-          if (currentCard) {
-            let textToSpeak = "";
-            if (currentCard.cardType === "vocabulary") {
-              textToSpeak = currentCard.frontContent?.word || "";
-            } else if (currentCard.cardType === "grammar") {
-              textToSpeak = currentCard.frontContent?.topic || "";
-            } else if (currentCard.cardType === "sentence") {
-              textToSpeak = currentCard.frontContent?.sentence || "";
-            } else if (currentCard.cardType === "pronunciation") {
-              textToSpeak = currentCard.frontContent?.text || "";
-            } else if (currentCard.cardType === "speaking") {
-              textToSpeak = currentCard.frontContent?.text || "";
-            } else if (currentCard.cardType === "listening") {
-              textToSpeak = currentCard.frontContent?.textToSpeak || "";
-            } else if (currentCard.cardType === "fill_blank") {
-              textToSpeak = currentCard.frontContent?.sentence || "";
-            } else if (currentCard.cardType === "multiple_choice") {
-              textToSpeak = currentCard.frontContent?.question || "";
-            } else if (currentCard.cardType === "translation") {
-              textToSpeak = currentCard.frontContent?.sentence || "";
-            } else if (currentCard.cardType === "image") {
-              textToSpeak = currentCard.backContent?.correctAnswer || "";
-            }
-            if (textToSpeak) speak(textToSpeak);
-          }
+          speak(getCardSpeechText(currentCard));
         } else if (flipped) {
           if (event.key === "1") {
             rateMemory("again");

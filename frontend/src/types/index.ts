@@ -1,5 +1,9 @@
 export type Role = "user" | "admin";
 
+export type DayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
+
+export type DailyGoalSchedule = Record<DayKey, number>;
+
 export interface User {
   id: number;
   fullName: string;
@@ -8,6 +12,7 @@ export interface User {
   avatarUrl?: string;
   currentStreak?: number;
   streakCompletedToday?: boolean;
+  dailyGoalSchedule?: DailyGoalSchedule;
 }
 
 export type CardType =
@@ -65,6 +70,7 @@ export interface LearningProgress {
   easeFactor: number;
   interval: number;
   repetitions: number;
+  firstLearnedAt?: string;
   lastReviewed?: string;
   nextReview?: string;
   card?: LearningCard;
@@ -96,6 +102,10 @@ export interface LearningStats {
   exercisesDone: number;
   correctRate: number;
   topicProgress: Array<{ topic: string; total: number; mastered: number }>;
+  todayLearnedCount?: number;
+  todayNewCardsLearned?: number;
+  todayNewCardGoal?: number;
+  dailyGoalSchedule?: DailyGoalSchedule;
 }
 
 export interface ApiList<T> {

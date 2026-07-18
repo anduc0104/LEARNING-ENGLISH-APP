@@ -3,9 +3,38 @@ import { Link } from "react-router-dom";
 import { BookOpen, GraduationCap, Library, ArrowLeft, RotateCcw, Flame, Calendar, Volume2, Mic, CheckCircle2, AlertCircle, Sparkles, Trophy, Play, Check, ArrowRight } from "lucide-react";
 import { PageHeader } from "../../components/PageHeader";
 import { api, getErrorMessage } from "../../services/api";
-import type { ApiList, Deck, LearningProgress } from "../../types";
+import type { ApiList, Deck, LearningProgress, LearningStats, DailyGoalSchedule, DayKey } from "../../types";
 import { useAuthStore } from "../../store/authStore";
 import { detectLanguage } from "../../utils/language";
+
+const DAY_OPTIONS: Array<{ key: DayKey; label: string; shortLabel: string }> = [
+  { key: "mon", label: "Thứ 2", shortLabel: "T2" },
+  { key: "tue", label: "Thứ 3", shortLabel: "T3" },
+  { key: "wed", label: "Thứ 4", shortLabel: "T4" },
+  { key: "thu", label: "Thứ 5", shortLabel: "T5" },
+  { key: "fri", label: "Thứ 6", shortLabel: "T6" },
+  { key: "sat", label: "Thứ 7", shortLabel: "T7" },
+  { key: "sun", label: "Chủ nhật", shortLabel: "CN" }
+];
+
+const DEFAULT_DAILY_GOAL_SCHEDULE: DailyGoalSchedule = {
+  sun: 20,
+  mon: 20,
+  tue: 20,
+  wed: 20,
+  thu: 20,
+  fri: 20,
+  sat: 20
+};
+
+const clampGoalValue = (value: number) => Math.max(0, Math.min(200, Math.floor(value)));
+
+const normalizeGoalSchedule = (schedule?: Partial<DailyGoalSchedule> | null): DailyGoalSchedule =>
+  DAY_OPTIONS.reduce((acc, day) => {
+    const value = Number(schedule?.[day.key]);
+    acc[day.key] = Number.isFinite(value) ? clampGoalValue(value) : DEFAULT_DAILY_GOAL_SCHEDULE[day.key];
+    return acc;
+  }, {} as DailyGoalSchedule);
 
 export function LearnPage() {
   const [decks, setDecks] = useState<Deck[]>([]);
@@ -28,12 +57,27 @@ export function LearnPage() {
   const [speechScore, setSpeechScore] = useState<number | null>(null);
   const [isSpeechCorrect, setIsSpeechCorrect] = useState<boolean | null>(null);
   
-  // Daily Goal State (20 words)
+  // Daily Goal State
   const [dailyCount, setDailyCount] = useState(0);
+  const [dailyGoal, setDailyGoal] = useState(20);
+  const [goalSchedule, setGoalSchedule] = useState<DailyGoalSchedule>(DEFAULT_DAILY_GOAL_SCHEDULE);
+  const [goalDraft, setGoalDraft] = useState<DailyGoalSchedule>(DEFAULT_DAILY_GOAL_SCHEDULE);
+  const [savingGoals, setSavingGoals] = useState(false);
+  const [goalMessage, setGoalMessage] = useState("");
 
   const isCompleted = progresses.length > 0 && index >= progresses.length;
   const currentProgress = isCompleted ? undefined : progresses[index];
   const currentCard = currentProgress?.card;
+  const todayLabel = useMemo(() => new Date().toLocaleDateString("vi-VN", { weekday: "long" }), []);
+  const dailyProgressPercent = useMemo(() => {
+    if (dailyGoal === 0) return 100;
+    return Math.min(100, (dailyCount / dailyGoal) * 100);
+  }, [dailyCount, dailyGoal]);
+  const dailyGoalCompleted = dailyGoal === 0 || dailyCount >= dailyGoal;
+  const goalsChanged = useMemo(
+    () => DAY_OPTIONS.some((day) => goalDraft[day.key] !== goalSchedule[day.key]),
+    [goalDraft, goalSchedule]
+  );
 
   // Web Speech Recognition reference
   const recognitionRef = useRef<any>(null);
@@ -109,11 +153,16 @@ export function LearnPage() {
     setLoading(true);
     Promise.all([
       api.get<ApiList<Deck>>("/decks"),
-      api.get<{ data: { todayLearnedCount: number } }>("/learning/stats")
+      api.get<{ data: LearningStats }>("/learning/stats")
     ])
       .then(([decksRes, statsRes]) => {
+        const stats = statsRes.data.data;
+        const nextGoalSchedule = normalizeGoalSchedule(stats.dailyGoalSchedule);
         setDecks(decksRes.data.data);
-        setDailyCount(statsRes.data.data.todayLearnedCount || 0);
+        setDailyCount(stats.todayNewCardsLearned ?? stats.todayLearnedCount ?? 0);
+        setGoalSchedule(nextGoalSchedule);
+        setGoalDraft(nextGoalSchedule);
+        setDailyGoal(stats.todayNewCardGoal ?? 20);
       })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
@@ -129,11 +178,11 @@ export function LearnPage() {
     window.speechSynthesis.speak(utterance);
   };
 
-  // Play audio automatically when moving to Step 1 and Step 3
+  // Play audio automatically when moving through the word-learning steps
   useEffect(() => {
     if (currentCard && currentCard.cardType === "vocabulary") {
       const word = currentCard.frontContent?.word;
-      if (step === 1 || step === 3) {
+      if (step === 1 || step === 2 || step === 3) {
         // Debounce slightly to allow rendering
         const timer = setTimeout(() => speak(word), 400);
         return () => clearTimeout(timer);
@@ -164,19 +213,57 @@ export function LearnPage() {
       .finally(() => setLoading(false));
   };
 
+  const updateGoalDraft = (day: DayKey, value: number) => {
+    setGoalMessage("");
+    setGoalDraft((prev) => ({
+      ...prev,
+      [day]: clampGoalValue(value)
+    }));
+  };
+
+  const saveGoalSchedule = async () => {
+    if (savingGoals || !goalsChanged) return;
+    setSavingGoals(true);
+    setGoalMessage("");
+    setError("");
+
+    try {
+      const { data } = await api.put<{
+        data: { dailyGoalSchedule: DailyGoalSchedule; todayNewCardGoal: number };
+        user?: any;
+      }>("/learning/goals", { dailyGoalSchedule: goalDraft });
+
+      const nextGoalSchedule = normalizeGoalSchedule(data.data.dailyGoalSchedule);
+      setGoalSchedule(nextGoalSchedule);
+      setGoalDraft(nextGoalSchedule);
+      setDailyGoal(data.data.todayNewCardGoal);
+      setGoalMessage("Đã lưu mục tiêu theo từng ngày.");
+
+      if (data.user) {
+        useAuthStore.setState({ user: data.user });
+        localStorage.setItem("lingualoop_user", JSON.stringify(data.user));
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSavingGoals(false);
+    }
+  };
+
   // Submit learned card rating (good) and go to next
   const completeCard = async () => {
     if (!currentCard || submitting) return;
     setSubmitting(true);
     try {
-      const { data: resData } = await api.post<{ user?: any }>("/learning/review", { cardId: currentCard.id, rating: "good" });
+      const { data: resData } = await api.post<{ user?: any; isNewCardLearned?: boolean }>("/learning/review", { cardId: currentCard.id, rating: "good" });
       if (resData.user) {
         useAuthStore.setState({ user: resData.user });
         localStorage.setItem("lingualoop_user", JSON.stringify(resData.user));
       }
       
-      // Increment daily goal count locally for instant UI updates
-      setDailyCount((prev) => prev + 1);
+      if (resData.isNewCardLearned) {
+        setDailyCount((prev) => prev + 1);
+      }
 
       // Move to next card
       setStep(1);
@@ -386,34 +473,80 @@ export function LearnPage() {
         {/* Daily Goal Tracker Card */}
         <section className="panel mb-8 p-6 bg-gradient-to-tr from-white/90 to-white/40 border-white/60 shadow-md relative overflow-hidden">
           <div className="absolute top-0 right-0 -mt-6 -mr-6 w-24 h-24 rounded-full bg-indigo-500/5 blur-xl pointer-events-none" />
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600 shadow-sm">
-                <Trophy size={22} className="text-indigo-600 fill-indigo-100" />
-              </span>
-              <div>
-                <h4 className="font-extrabold text-base text-ink/80">Mục tiêu học từ mới mỗi ngày</h4>
-                <p className="text-xs font-bold text-ink/50 mt-0.5">Đặt chỉ tiêu ghi nhớ 20 từ mới mỗi ngày để tạo phản xạ tốt nhất.</p>
+          <div className="relative grid gap-6 xl:grid-cols-[1fr_260px]">
+            <div className="space-y-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600 shadow-sm">
+                  <Trophy size={22} className="text-indigo-600 fill-indigo-100" />
+                </span>
+                <div>
+                  <h4 className="font-extrabold text-base text-ink/80">Mục tiêu học từ mới theo ngày</h4>
+                  <p className="text-xs font-bold text-ink/50 mt-0.5">Chỉ tính thẻ mới học lần đầu. Ôn tập hoặc luyện đề vẫn giữ streak.</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                {DAY_OPTIONS.map((day) => (
+                  <label key={day.key} className="rounded-xl border border-white/60 bg-white/45 px-3 py-2 shadow-sm">
+                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-ink/45">{day.shortLabel}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={200}
+                      value={goalDraft[day.key]}
+                      onChange={(e) => updateGoalDraft(day.key, Number(e.target.value))}
+                      className="w-full rounded-lg border border-white/70 bg-white/80 px-2 py-1.5 text-center text-sm font-black text-ink/80 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10"
+                      aria-label={`Mục tiêu ${day.label}`}
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={saveGoalSchedule}
+                  disabled={savingGoals || !goalsChanged}
+                  className={`btn-primary flex items-center gap-2 px-4 py-2 text-xs shadow-sm ${savingGoals || !goalsChanged ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                  <Check size={15} /> {savingGoals ? "Đang lưu..." : "Lưu mục tiêu"}
+                </button>
+                <span className="text-xs font-bold text-ink/45">Nhập 0 cho ngày chỉ ôn tập.</span>
+                {goalMessage && <span className="text-xs font-black text-emerald-600">{goalMessage}</span>}
               </div>
             </div>
-            
-            <div className="flex items-center gap-4 shrink-0 sm:text-right">
-              <div className="text-right">
-                <div className="text-2xl font-black text-indigo-600">{dailyCount} / 20</div>
-                <div className="text-[9px] uppercase font-black tracking-wider text-ink/40">Từ đã học hôm nay</div>
+
+            <div className="flex flex-col justify-center rounded-2xl border border-white/60 bg-white/40 p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-1.5 text-[10px] uppercase font-black tracking-wider text-ink/40">
+                    <Calendar size={13} /> {todayLabel}
+                  </div>
+                  <div className="mt-1 text-3xl font-black text-indigo-600">
+                    {dailyGoal === 0 ? "Ôn tập" : `${dailyCount} / ${dailyGoal}`}
+                  </div>
+                  <div className="text-[9px] uppercase font-black tracking-wider text-ink/40">
+                    {dailyGoal === 0 ? "Không đặt từ mới hôm nay" : "Từ mới đã học hôm nay"}
+                  </div>
+                </div>
               </div>
-              <div className="w-20 bg-ink/5 rounded-full h-2 overflow-hidden border border-white/50 shadow-inner sm:w-28">
-                <div 
-                  className="bg-indigo-500 h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${Math.min(100, (dailyCount / 20) * 100)}%` }} 
+
+              <div className="mt-4 h-2.5 overflow-hidden rounded-full border border-white/50 bg-ink/5 shadow-inner">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${dailyGoalCompleted ? "bg-emerald-500" : "bg-indigo-500"}`}
+                  style={{ width: `${dailyProgressPercent}%` }}
                 />
               </div>
             </div>
           </div>
-          
-          {dailyCount >= 20 && (
+
+          {dailyGoal === 0 ? (
+            <div className="mt-4 flex items-center gap-2 text-xs font-bold text-indigo-600 bg-indigo-500/10 border border-indigo-500/20 p-2.5 rounded-xl">
+              <Sparkles size={14} /> Hôm nay là ngày ôn tập. Làm thẻ ôn hoặc luyện đề sẽ giữ streak của bạn.
+            </div>
+          ) : dailyGoalCompleted && (
             <div className="mt-4 flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-xl">
-              <Sparkles size={14} /> Chúc mừng! Bạn đã hoàn thành xuất sắc mục tiêu 20 từ học mới của ngày hôm nay!
+              <Sparkles size={14} /> Chúc mừng! Bạn đã hoàn thành mục tiêu {dailyGoal} từ mới của ngày hôm nay!
             </div>
           )}
         </section>
@@ -484,10 +617,10 @@ export function LearnPage() {
           <div className="grid grid-cols-2 gap-4 py-5 border-y border-white/30 text-center">
             <div>
               <div className="text-3xl font-black text-indigo-600">{progresses.length}</div>
-              <div className="text-[10px] uppercase font-black text-ink/40 tracking-wider mt-1">Từ Đã Học</div>
+              <div className="text-[10px] uppercase font-black text-ink/40 tracking-wider mt-1">Từ Mới Đã Học</div>
             </div>
             <div>
-              <div className="text-3xl font-black text-emerald-600">{dailyCount} / 20</div>
+              <div className="text-3xl font-black text-emerald-600">{dailyGoal === 0 ? "Ôn tập" : `${dailyCount} / ${dailyGoal}`}</div>
               <div className="text-[10px] uppercase font-black text-ink/40 tracking-wider mt-1">Tiến Độ Ngày</div>
             </div>
           </div>
@@ -534,7 +667,7 @@ export function LearnPage() {
         </button>
         
         <span className="text-xs font-black text-ink/40 uppercase tracking-widest bg-white/40 border border-white/50 px-3 py-1 rounded-full shadow-sm">
-          Mục tiêu ngày: {dailyCount}/20 từ
+          Mục tiêu ngày: {dailyGoal === 0 ? "Ôn tập" : `${dailyCount}/${dailyGoal} từ mới`}
         </span>
       </div>
 
@@ -653,7 +786,14 @@ export function LearnPage() {
                       </div>
                     )}
 
-                    <div className="flex justify-center pt-4">
+                    <div className="flex flex-col sm:flex-row justify-center gap-3 pt-4">
+                      <button
+                        onClick={() => speak(currentCard.frontContent?.word)}
+                        className="btn-soft py-2.5 px-6 rounded-full font-black text-sm flex items-center justify-center gap-1.5 shadow-sm"
+                        title="Nghe phát âm"
+                      >
+                        <Volume2 size={16} /> Nghe phát âm
+                      </button>
                       <button
                         onClick={() => setStep(3)}
                         className="btn-primary py-2.5 px-8 rounded-full font-black text-sm flex items-center gap-1.5 shadow-md"
